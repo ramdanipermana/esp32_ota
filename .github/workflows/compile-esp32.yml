@@ -1,0 +1,42 @@
+name: Compile ESP32 Firmware
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    paths:
+      - "**.ino"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Kode
+        uses: actions/checkout@v4
+
+      - name: Setup Arduino CLI
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Instal Core ESP32 & WiFiManager
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32
+          arduino-cli lib install "WiFiManager"
+
+      - name: Compile Sketch ke .bin
+        run: |
+          mkdir -p build_output
+          SKETCH_FILE=$(find . -maxdepth 2 -name "*.ino" | head -n 1)
+          SKETCH_DIR=$(dirname "$SKETCH_FILE")
+          arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir build_output "$SKETCH_DIR"
+
+      - name: Upload Hasil .bin
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp32-firmware-bin
+          path: build_output/*.ino.bin
+          retention-days: 7
+          
